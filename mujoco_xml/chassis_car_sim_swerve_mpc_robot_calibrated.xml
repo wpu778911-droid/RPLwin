@@ -1,0 +1,134 @@
+<mujoco model="chassis_car_sim_swerve_mpc_robot">
+  <compiler angle="radian" coordinate="local" meshdir="/home/wangpu/Studyapps/raise_a2_w_t3d5"/>
+  <option timestep="0.005" integrator="Euler" gravity="0 0 -9.81"/>
+  <size njmax="4000" nconmax="4000"/>
+
+  <asset>
+    <texture name="tex_checker" type="2d" builtin="checker" width="1024" height="1024" rgb1="0.22 0.22 0.22" rgb2="0.32 0.32 0.32"/>
+    <material name="mat_ground" texture="tex_checker" texrepeat="100 100" reflectance="0.05"/>
+    <mesh name="m_base_link" file="base_link.STL"/>
+    <mesh name="m_w1_yaw" file="wheel_1_yaw.STL"/><mesh name="m_w1" file="wheel_1.STL"/>
+    <mesh name="m_w2_yaw" file="wheel_2_yaw.STL"/><mesh name="m_w2" file="wheel_2.STL"/>
+    <mesh name="m_w3_yaw" file="wheel_3_yaw.STL"/><mesh name="m_w3" file="wheel_3.STL"/>
+    <mesh name="m_w4_yaw" file="wheel_4_yaw.STL"/><mesh name="m_w4" file="wheel_4.STL"/>
+  </asset>
+
+  <default>
+    <joint damping="1.0" armature="0.01"/>
+    <geom contype="0" conaffinity="0"/>
+    <default class="collide">
+      <geom contype="1" conaffinity="1" condim="3" friction="1.0 0.05 0.005" solref="0.02 1" solimp="0.9 0.95 0.001"/>
+    </default>
+    <default class="wheel_contact">
+      <geom contype="1" conaffinity="1" condim="6" friction="1.5 0.02 0.002" solref="0.01 1" solimp="0.95 0.99 0.001"/>
+    </default>
+  </default>
+
+  <worldbody>
+    <light name="sun" directional="true" pos="0 0 5" dir="0 0 -1"/>
+    <geom name="ground" type="plane" size="200 200 0.1" class="collide" material="mat_ground"/>
+
+    <body name="target_ball" pos="0 0 0.38" mocap="true">
+      <geom name="target_ball_geom" type="capsule" size="0.035 0.18" rgba="1 0.05 0.02 0.9" contype="0" conaffinity="0"/>
+      <geom name="target_ground_shadow" type="cylinder" pos="0 0 -0.36" size="0.12 0.003" rgba="1 0.05 0.02 0.28" contype="0" conaffinity="0"/>
+      <site name="target_marker" pos="0 0 0.22" size="0.07" rgba="1 0.05 0.02 1"/>
+    </body>
+
+    <body name="follow_ref" pos="0 0 0.38" mocap="true">
+      <geom name="follow_ref_geom" type="capsule" size="0.03 0.16" rgba="0.05 0.35 1 0.85" contype="0" conaffinity="0"/>
+      <geom name="follow_ground_shadow" type="cylinder" pos="0 0 -0.36" size="0.10 0.003" rgba="0.05 0.35 1 0.25" contype="0" conaffinity="0"/>
+      <site name="follow_marker" pos="0 0 0.20" size="0.06" rgba="0.05 0.35 1 1"/>
+    </body>
+
+    <body name="base_x" pos="0 0 0.168">
+      <inertial pos="0 0 0" mass="0.05" diaginertia="5e-4 5e-4 5e-4"/>
+      <joint name="joint_x" type="slide" axis="1 0 0" damping="0.05" frictionloss="0.0" range="-100 100"/>
+
+      <body name="base_y" pos="0 0 0">
+        <inertial pos="0 0 0" mass="0.05" diaginertia="5e-4 5e-4 5e-4"/>
+        <joint name="joint_y" type="slide" axis="0 1 0" damping="0.05" frictionloss="0.0" range="-100 100"/>
+
+        <body name="base" pos="0 0 0">
+          <joint name="joint_yaw" type="hinge" axis="0 0 1" damping="0.05" frictionloss="0.0"/>
+          <inertial pos="0 0 0.15" mass="45" diaginertia="2.0 2.0 4.0"/>
+
+          <geom name="chassis_collision" type="box" class="collide" pos="0 0 0.23" size="0.40 0.40 0.10" rgba="0.2 0.5 0.9 0.2"/>
+          <geom name="vis_base_link" type="mesh" mesh="m_base_link" rgba="0.9 0.6 0.1 1"/>
+          <site name="base_center" pos="0 0 0.15" size="0.03" rgba="0.1 1 0.1 0.8"/>
+
+          <body name="swerve_fr" pos="0.24 -0.175 -0.05">
+            <inertial pos="0 0 0" mass="0.6" diaginertia="0.006 0.006 0.006"/>
+            <joint name="steer_fr" type="hinge" axis="0 0 1" range="-2.96706 2.96706" damping="0.8"/>
+            <body name="wheel_fr" pos="0 0 0">
+              <inertial pos="0 0 0" mass="2.5" diaginertia="0.01 0.01 0.015"/>
+              <joint name="drive_fr" type="hinge" axis="0 1 0" damping="0.05" armature="0.02"/>
+              <geom name="wheel_fr_geom" type="cylinder" size="0.12 0.04" quat="0.707 0.707 0 0" class="wheel_contact"/>
+            </body>
+          </body>
+
+          <body name="swerve_rr" pos="-0.24 -0.175 -0.05">
+            <inertial pos="0 0 0" mass="0.6" diaginertia="0.006 0.006 0.006"/>
+            <joint name="steer_rr" type="hinge" axis="0 0 1" range="-2.96706 2.96706" damping="0.8"/>
+            <body name="wheel_rr" pos="0 0 0">
+              <inertial pos="0 0 0" mass="2.5" diaginertia="0.01 0.01 0.015"/>
+              <joint name="drive_rr" type="hinge" axis="0 1 0" damping="0.05" armature="0.02"/>
+              <geom name="wheel_rr_geom" type="cylinder" size="0.12 0.04" quat="0.707 0.707 0 0" class="wheel_contact"/>
+            </body>
+          </body>
+
+          <body name="swerve_rl" pos="-0.24 0.175 -0.05">
+            <inertial pos="0 0 0" mass="0.6" diaginertia="0.006 0.006 0.006"/>
+            <joint name="steer_rl" type="hinge" axis="0 0 1" range="-2.96706 2.96706" damping="0.8"/>
+            <body name="wheel_rl" pos="0 0 0">
+              <inertial pos="0 0 0" mass="2.5" diaginertia="0.01 0.01 0.015"/>
+              <joint name="drive_rl" type="hinge" axis="0 1 0" damping="0.05" armature="0.02"/>
+              <geom name="wheel_rl_geom" type="cylinder" size="0.12 0.04" quat="0.707 0.707 0 0" class="wheel_contact"/>
+            </body>
+          </body>
+
+          <body name="swerve_fl" pos="0.24 0.175 -0.05">
+            <inertial pos="0 0 0" mass="0.6" diaginertia="0.006 0.006 0.006"/>
+            <joint name="steer_fl" type="hinge" axis="0 0 1" range="-2.96706 2.96706" damping="0.8"/>
+            <body name="wheel_fl" pos="0 0 0">
+              <inertial pos="0 0 0" mass="2.5" diaginertia="0.01 0.01 0.015"/>
+              <joint name="drive_fl" type="hinge" axis="0 1 0" damping="0.05" armature="0.02"/>
+              <geom name="wheel_fl_geom" type="cylinder" size="0.12 0.04" quat="0.707 0.707 0 0" class="wheel_contact"/>
+            </body>
+          </body>
+
+        </body>
+      </body>
+    </body>
+  </worldbody>
+
+  <actuator>
+    <position name="act_steer_fl" joint="steer_fl" kp="80" dampratio="1.0" ctrlrange="-2.96706 2.96706"/>
+    <position name="act_steer_fr" joint="steer_fr" kp="80" dampratio="1.0" ctrlrange="-2.96706 2.96706"/>
+    <position name="act_steer_rl" joint="steer_rl" kp="80" dampratio="1.0" ctrlrange="-2.96706 2.96706"/>
+    <position name="act_steer_rr" joint="steer_rr" kp="80" dampratio="1.0" ctrlrange="-2.96706 2.96706"/>
+
+    <velocity name="act_drive_fl" joint="drive_fl" kv="80" ctrlrange="-3.0 3.0" forcelimited="true" forcerange="-120 120"/>
+    <velocity name="act_drive_fr" joint="drive_fr" kv="80" ctrlrange="-3.0 3.0" forcelimited="true" forcerange="-120 120"/>
+    <velocity name="act_drive_rl" joint="drive_rl" kv="80" ctrlrange="-3.0 3.0" forcelimited="true" forcerange="-120 120"/>
+    <velocity name="act_drive_rr" joint="drive_rr" kv="80" ctrlrange="-3.0 3.0" forcelimited="true" forcerange="-120 120"/>
+  </actuator>
+
+  <sensor>
+    <jointpos name="sens_x" joint="joint_x"/>
+    <jointpos name="sens_y" joint="joint_y"/>
+    <jointpos name="sens_yaw" joint="joint_yaw"/>
+    <jointvel name="sens_vx" joint="joint_x"/>
+    <jointvel name="sens_vy" joint="joint_y"/>
+    <jointvel name="sens_wz" joint="joint_yaw"/>
+
+    <jointpos name="sens_steer_fr" joint="steer_fr"/>
+    <jointpos name="sens_steer_rr" joint="steer_rr"/>
+    <jointpos name="sens_steer_rl" joint="steer_rl"/>
+    <jointpos name="sens_steer_fl" joint="steer_fl"/>
+
+    <jointvel name="sens_drive_fr" joint="drive_fr"/>
+    <jointvel name="sens_drive_rr" joint="drive_rr"/>
+    <jointvel name="sens_drive_rl" joint="drive_rl"/>
+    <jointvel name="sens_drive_fl" joint="drive_fl"/>
+  </sensor>
+</mujoco>
