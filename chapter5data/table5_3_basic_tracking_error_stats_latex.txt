@@ -1,0 +1,10 @@
+\begin{tabular}{lcccc}
+\toprule
+方法 & $\bar e_p$/m & $e_{p,\max}$/m & RMSE($e_p$)/m & RMSE($e_\psi$)/rad \\
+\midrule
+PID + IK & 0.0032 & 0.1319 & 0.0135 & 0.0342 \\
+MPC + IK & 0.0027 & 0.1342 & 0.0151 & 0.0216 \\
+DSACT & 0.0499 & 0.1321 & 0.0512 & 0.0395 \\
+AC-DSACT & 0.0094 & 0.1323 & 0.0164 & 0.0256 \\
+\bottomrule
+\end{tabular}

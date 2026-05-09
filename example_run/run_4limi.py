@@ -1,9 +1,10 @@
-import argparse
+﻿import argparse
 import csv
 import json
 import os
+import re
 from dataclasses import dataclass
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -45,9 +46,12 @@ class EvalConfig:
     save_anim: bool = True
     anim_fps: int = 16
     anim_format: str = "gif"
+    near_limit_threshold_deg: float = 10.0
     traj_types: Optional[List[str]] = None
     ref_time: Optional[float] = None
     methods: Optional[List[str]] = None
+    collapse_study: bool = False
+    collapse_limit: int = 0
 
 
 def ensure_dir(path: str) -> None:
@@ -61,22 +65,34 @@ def wrap_to_pi(angle: float) -> float:
 def build_default_save_dir(checkpoint_path: str) -> str:
     result_dir = os.path.dirname(os.path.dirname(checkpoint_path))
     checkpoint_name = os.path.splitext(os.path.basename(checkpoint_path))[0]
-    return os.path.join(result_dir, f"eval_{checkpoint_name}_three_paths")
+    return os.path.join(result_dir, f"eval_{checkpoint_name}_generalization_suite")
 
+
+DEFAULT_BENCHMARK_TRAJ_TYPES = [
+    "long_snake",
+    "local_sharp_turn",
+    "eight_general",
+    "switchback_general",
+    "mixed_combo",
+]
 
 DISPLAY_NAME = {
     "nearest_angle": "nearest_angle",
     "rule_preview": "multi_solution",
     "rl": "rl",
-    "snake5_easy": "snake5_easy",
-    "snake5_medium": "snake5_medium",
-    "snake5_hard": "snake5_hard",
+    "long_snake": "long_snake",
+    "local_sharp_turn": "local_sharp_turn",
+    "eight_general": "eight_general",
+    "switchback_general": "switchback_general",
+    "mixed_combo": "mixed_combo",
 }
 
 TRAJ_DIFFICULTY_WEIGHT = {
-    "snake5_easy": 1.0,
-    "snake5_medium": 2.0,
-    "snake5_hard": 3.0,
+    "long_snake": 1.0,
+    "local_sharp_turn": 1.4,
+    "eight_general": 1.2,
+    "switchback_general": 1.5,
+    "mixed_combo": 1.8,
 }
 
 
@@ -87,6 +103,30 @@ def load_train_args(checkpoint_path: str) -> Dict:
         raise FileNotFoundError(f"Training config not found: {config_path}")
     with open(config_path, "r", encoding="utf-8") as f:
         return json.load(f)
+
+
+
+def parse_checkpoint_step(checkpoint_path: str) -> int:
+    m = re.search(r"apprfunc_(\d+)(?:_opt)?\.pkl$", os.path.basename(checkpoint_path))
+    if m is None:
+        return -1
+    return int(m.group(1))
+
+
+def parse_checkpoint_kind(checkpoint_path: str) -> str:
+    return "opt" if checkpoint_path.endswith("_opt.pkl") else "plain"
+
+
+def list_checkpoint_paths(checkpoint_path: str, limit: int = 0) -> List[str]:
+    appr_dir = os.path.dirname(checkpoint_path)
+    names = []
+    for name in os.listdir(appr_dir):
+        if re.match(r"apprfunc_\d+(?:_opt)?\.pkl$", name):
+            names.append(os.path.join(appr_dir, name))
+    names.sort(key=lambda p: (parse_checkpoint_step(p), 1 if parse_checkpoint_kind(p) == "opt" else 0))
+    if limit and limit > 0:
+        names = names[-limit:]
+    return names
 
 
 def merge_eval_args(train_args: Dict, config: EvalConfig, mode: str, traj_type: Optional[str]) -> Dict:
@@ -154,6 +194,74 @@ def get_reward_breakdown(info: Dict) -> Dict[str, float]:
     reward_breakdown = {"track": 0.0, "safe": 0.0, "branch": 0.0, "smooth": 0.0, "survive": 0.0, "total": 0.0}
     reward_breakdown.update(info.get("reward_breakdown", {}))
     return reward_breakdown
+
+
+
+def first_near_limit_step(active_margins_deg: np.ndarray, threshold_deg: float) -> int:
+    min_margin = np.min(active_margins_deg, axis=1)
+    hit_ids = np.flatnonzero(min_margin <= threshold_deg)
+    if hit_ids.size == 0:
+        return -1
+    return int(hit_ids[0])
+
+
+def safe_mean(values: List[float]) -> float:
+    if not values:
+        return float("nan")
+    return float(np.mean(np.asarray(values, dtype=np.float32)))
+
+
+
+def active_steer_usage_deg(wheel_angles: np.ndarray) -> np.ndarray:
+    active_angles = np.abs(wheel_angles[:, ACTIVE_WHEEL_INDICES])
+    return np.rad2deg(active_angles)
+
+
+def active_steer_change_deg(wheel_angles: np.ndarray) -> np.ndarray:
+    if len(wheel_angles) <= 1:
+        return np.zeros((0, len(ACTIVE_WHEEL_INDICES)), dtype=np.float32)
+    steer_delta = np.diff(wheel_angles[:, ACTIVE_WHEEL_INDICES], axis=0)
+    steer_delta = np.abs(np.rad2deg(steer_delta))
+    return steer_delta.astype(np.float32)
+
+
+def branch_behavior_metrics(selected_branch: np.ndarray, baseline_branch: np.ndarray, preview_best_branch: np.ndarray) -> Dict[str, float]:
+    selected = np.asarray(selected_branch, dtype=np.int64).reshape(-1)
+    baseline = np.asarray(baseline_branch, dtype=np.int64).reshape(-1)
+    preview = np.asarray(preview_best_branch, dtype=np.int64).reshape(-1)
+    if selected.size == 0:
+        return {
+            "selected_unique_branch_count": 0.0,
+            "dominant_branch_id": -1.0,
+            "dominant_branch_ratio": 0.0,
+            "single_branch_collapse": 0.0,
+            "selected_all_zero": 0.0,
+            "baseline_match_ratio": 0.0,
+            "preview_match_ratio": 0.0,
+            "branch_ratio_0": 0.0,
+            "branch_ratio_1": 0.0,
+            "branch_ratio_2": 0.0,
+            "branch_ratio_3": 0.0,
+        }
+
+    counts = np.bincount(np.clip(selected, 0, 3), minlength=4).astype(np.float32)
+    ratios = counts / max(float(selected.size), 1.0)
+    unique_count = float(np.count_nonzero(counts > 0.5))
+    dominant_branch_id = float(int(np.argmax(counts)))
+    dominant_branch_ratio = float(np.max(ratios))
+    return {
+        "selected_unique_branch_count": unique_count,
+        "dominant_branch_id": dominant_branch_id,
+        "dominant_branch_ratio": dominant_branch_ratio,
+        "single_branch_collapse": float(unique_count <= 1.0),
+        "selected_all_zero": float(np.all(selected == 0)),
+        "baseline_match_ratio": float(np.mean(selected == baseline[: selected.size])) if baseline.size >= selected.size else 0.0,
+        "preview_match_ratio": float(np.mean(selected == preview[: selected.size])) if preview.size >= selected.size else 0.0,
+        "branch_ratio_0": float(ratios[0]),
+        "branch_ratio_1": float(ratios[1]),
+        "branch_ratio_2": float(ratios[2]),
+        "branch_ratio_3": float(ratios[3]),
+    }
 
 
 def run_single_episode(env, method: str, alg, seed: int, ref_time: Optional[float]):
@@ -462,20 +570,45 @@ def save_episode_animation(
     plt.close(fig)
 
 
-def summarize_episode(data: Dict[str, np.ndarray], method: str, traj_name: str, ep: int) -> Dict[str, object]:
+def summarize_episode(
+    data: Dict[str, np.ndarray],
+    method: str,
+    traj_name: str,
+    ep: int,
+    episode_steps: int,
+    near_limit_threshold_deg: float,
+) -> Dict[str, object]:
+    steps_taken = int(len(data["track_error"]))
+    completed_full = int(steps_taken >= int(episode_steps) and data["failure_reason"] == "timeout")
+    near_limit_step = first_near_limit_step(data["active_margins_deg"], near_limit_threshold_deg)
+    steer_usage_deg = active_steer_usage_deg(data["wheel_angles"])
+    steer_change_deg = active_steer_change_deg(data["wheel_angles"])
+    branch_metrics = branch_behavior_metrics(
+        data["selected_branch"],
+        data["baseline_branch"],
+        data["preview_best_branch"],
+    )
     return {
         "method": method,
         "traj_type": traj_name,
         "episode": int(ep),
+        "steps_taken": steps_taken,
+        "completed_full": completed_full,
+        "completed_ratio": float(steps_taken / max(int(episode_steps), 1)),
+        "first_near_limit_step": int(near_limit_step),
         "episode_return": float(data["episode_return"]),
         "mean_track_error": float(np.mean(data["track_error"])),
         "max_track_error": float(np.max(data["track_error"])),
         "rms_track_error": float(np.sqrt(np.mean(np.square(data["track_error"])))),
+        "mean_active_steer_deg": float(np.mean(steer_usage_deg)) if steer_usage_deg.size > 0 else 0.0,
+        "max_active_steer_deg": float(np.max(steer_usage_deg)) if steer_usage_deg.size > 0 else 0.0,
+        "mean_active_steer_change_deg": float(np.mean(steer_change_deg)) if steer_change_deg.size > 0 else 0.0,
         "mean_margin_deg": float(np.mean(data["active_margins_deg"])),
         "min_margin_deg": float(np.min(data["active_margins_deg"])),
         "branch_switch_count": float(data["branch_switch_count"]),
         "limit_hit_count": float(data["limit_hit_count"]),
         "failure_reason": str(data["failure_reason"]),
+        **branch_metrics,
     }
 
 
@@ -485,15 +618,33 @@ def save_summary_csv(save_dir: str, rows: List[Dict[str, object]]) -> None:
         "method",
         "traj_type",
         "episode",
+        "steps_taken",
+        "completed_full",
+        "completed_ratio",
+        "first_near_limit_step",
         "episode_return",
         "mean_track_error",
         "max_track_error",
         "rms_track_error",
+        "mean_active_steer_deg",
+        "max_active_steer_deg",
+        "mean_active_steer_change_deg",
         "mean_margin_deg",
         "min_margin_deg",
         "branch_switch_count",
         "limit_hit_count",
         "failure_reason",
+        "selected_unique_branch_count",
+        "dominant_branch_id",
+        "dominant_branch_ratio",
+        "single_branch_collapse",
+        "selected_all_zero",
+        "baseline_match_ratio",
+        "preview_match_ratio",
+        "branch_ratio_0",
+        "branch_ratio_1",
+        "branch_ratio_2",
+        "branch_ratio_3",
     ]
     with open(csv_path, "w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=fieldnames)
@@ -509,16 +660,34 @@ def save_summary_json(save_dir: str, rows: List[Dict[str, object]]) -> None:
 
 def save_method_comparison_plot(save_dir: str, rows: List[Dict[str, object]]) -> None:
     methods = sorted({row["method"] for row in rows})
-    metrics = ["mean_track_error", "mean_margin_deg", "branch_switch_count", "limit_hit_count"]
-    titles = ["Mean Track Error", "Mean Margin (deg)", "Branch Switch Count", "Limit Hit Count"]
+    metrics = [
+        "completed_full",
+        "mean_track_error",
+        "mean_active_steer_deg",
+        "mean_active_steer_change_deg",
+        "first_near_limit_step",
+        "min_margin_deg",
+    ]
+    titles = [
+        "Completed Full Path",
+        "Mean Track Error",
+        "Mean Active Steer (deg)",
+        "Mean Active Steer Change (deg)",
+        "First Near-Limit Step",
+        "Min Margin (deg)",
+    ]
 
-    fig = plt.figure(figsize=(14, 10))
+    fig = plt.figure(figsize=(16, 12))
     for idx, (metric, title) in enumerate(zip(metrics, titles), start=1):
-        ax = fig.add_subplot(2, 2, idx)
+        ax = fig.add_subplot(2, 3, idx)
         vals = []
         for method in methods:
             method_rows = [row for row in rows if row["method"] == method]
-            vals.append(float(np.mean([row[metric] for row in method_rows])))
+            metric_vals = [float(row[metric]) for row in method_rows]
+            if metric == "first_near_limit_step":
+                sentinel = max(float(row["steps_taken"]) for row in method_rows) if method_rows else 0.0
+                metric_vals = [sentinel if val < 0 else val for val in metric_vals]
+            vals.append(safe_mean(metric_vals))
         ax.bar(methods, vals, color=["tab:gray", "tab:orange", "tab:blue"][: len(methods)])
         ax.set_title(title)
         ax.grid(True, axis="y")
@@ -529,7 +698,7 @@ def save_method_comparison_plot(save_dir: str, rows: List[Dict[str, object]]) ->
 
 def save_method_ranking_plot(save_dir: str, rows: List[Dict[str, object]]) -> None:
     methods = sorted({row["method"] for row in rows})
-    traj_types = ["snake5_easy", "snake5_medium", "snake5_hard"]
+    traj_types = [traj for traj in DEFAULT_BENCHMARK_TRAJ_TYPES if any(row["traj_type"] == traj for row in rows)]
     ranking_scores = {method: 0.0 for method in methods}
 
     for traj_name in traj_types:
@@ -538,25 +707,63 @@ def save_method_ranking_plot(save_dir: str, rows: List[Dict[str, object]]) -> No
             continue
 
         weight = TRAJ_DIFFICULTY_WEIGHT.get(traj_name, 1.0)
+        complete_vals = np.array([row["completed_full"] for row in traj_rows], dtype=np.float32)
+        near_limit_vals = np.array(
+            [
+                row["steps_taken"] if row["first_near_limit_step"] < 0 else row["first_near_limit_step"]
+                for row in traj_rows
+            ],
+            dtype=np.float32,
+        )
         err_vals = np.array([row["mean_track_error"] for row in traj_rows], dtype=np.float32)
+        usage_vals = np.array([row["mean_active_steer_deg"] for row in traj_rows], dtype=np.float32)
+        smooth_vals = np.array([row["mean_active_steer_change_deg"] for row in traj_rows], dtype=np.float32)
         margin_vals = np.array([row["min_margin_deg"] for row in traj_rows], dtype=np.float32)
-        hit_vals = np.array([row["limit_hit_count"] for row in traj_rows], dtype=np.float32)
-        ret_vals = np.array([row["episode_return"] for row in traj_rows], dtype=np.float32)
 
+        complete_min, complete_max = float(np.min(complete_vals)), float(np.max(complete_vals))
+        near_limit_min, near_limit_max = float(np.min(near_limit_vals)), float(np.max(near_limit_vals))
         err_min, err_max = float(np.min(err_vals)), float(np.max(err_vals))
+        usage_min, usage_max = float(np.min(usage_vals)), float(np.max(usage_vals))
+        smooth_min, smooth_max = float(np.min(smooth_vals)), float(np.max(smooth_vals))
         margin_min, margin_max = float(np.min(margin_vals)), float(np.max(margin_vals))
-        hit_min, hit_max = float(np.min(hit_vals)), float(np.max(hit_vals))
-        ret_min, ret_max = float(np.min(ret_vals)), float(np.max(ret_vals))
 
         for row in traj_rows:
             method = row["method"]
+            complete_score = (
+                1.0
+                if abs(complete_max - complete_min) < 1e-6
+                else (row["completed_full"] - complete_min) / (complete_max - complete_min)
+            )
+            near_limit_val = float(row["steps_taken"] if row["first_near_limit_step"] < 0 else row["first_near_limit_step"])
+            near_limit_score = (
+                1.0
+                if abs(near_limit_max - near_limit_min) < 1e-6
+                else (near_limit_val - near_limit_min) / (near_limit_max - near_limit_min)
+            )
             err_score = 1.0 if abs(err_max - err_min) < 1e-6 else 1.0 - (row["mean_track_error"] - err_min) / (err_max - err_min)
+            usage_score = (
+                1.0
+                if abs(usage_max - usage_min) < 1e-6
+                else 1.0 - (row["mean_active_steer_deg"] - usage_min) / (usage_max - usage_min)
+            )
+            smooth_score = (
+                1.0
+                if abs(smooth_max - smooth_min) < 1e-6
+                else 1.0 - (row["mean_active_steer_change_deg"] - smooth_min) / (smooth_max - smooth_min)
+            )
             margin_score = 1.0 if abs(margin_max - margin_min) < 1e-6 else (row["min_margin_deg"] - margin_min) / (margin_max - margin_min)
-            hit_score = 1.0 if abs(hit_max - hit_min) < 1e-6 else 1.0 - (row["limit_hit_count"] - hit_min) / (hit_max - hit_min)
-            ret_score = 1.0 if abs(ret_max - ret_min) < 1e-6 else (row["episode_return"] - ret_min) / (ret_max - ret_min)
-            failure_penalty = 0.0 if row["failure_reason"] in {"none", "timeout"} else 0.20
+            failed = row["completed_full"] < 0.5
 
-            score = weight * (0.45 * err_score + 0.25 * margin_score + 0.20 * hit_score + 0.10 * ret_score - failure_penalty)
+            score = weight * (
+                100.0 * complete_score
+                + 30.0 * err_score
+                + 12.0 * usage_score
+                + 8.0 * smooth_score
+                + 4.0 * margin_score
+                + 2.0 * near_limit_score
+            )
+            if failed:
+                score -= 40.0 * weight
             ranking_scores[method] += score
 
     ordered = sorted(methods, key=lambda m: ranking_scores[m], reverse=True)
@@ -576,10 +783,228 @@ def save_method_ranking_plot(save_dir: str, rows: List[Dict[str, object]]) -> No
     plt.close(fig)
 
 
+def save_branch_diagnostics_table(save_dir: str, rows: List[Dict[str, object]]) -> None:
+    traj_types = [traj for traj in DEFAULT_BENCHMARK_TRAJ_TYPES if any(row["traj_type"] == traj for row in rows)]
+    methods = sorted({row["method"] for row in rows})
+    diag_rows: List[Dict[str, object]] = []
+    for traj_name in traj_types:
+        for method in methods:
+            method_rows = [row for row in rows if row["traj_type"] == traj_name and row["method"] == method]
+            if not method_rows:
+                continue
+            diag_rows.append(
+                {
+                    "traj_type": traj_name,
+                    "method": method,
+                    "avg_selected_unique_branch_count": safe_mean([float(row["selected_unique_branch_count"]) for row in method_rows]),
+                    "avg_dominant_branch_id": safe_mean([float(row["dominant_branch_id"]) for row in method_rows]),
+                    "avg_dominant_branch_ratio": safe_mean([float(row["dominant_branch_ratio"]) for row in method_rows]),
+                    "single_branch_collapse_rate": safe_mean([float(row["single_branch_collapse"]) for row in method_rows]),
+                    "all_zero_rate": safe_mean([float(row["selected_all_zero"]) for row in method_rows]),
+                    "avg_baseline_match_ratio": safe_mean([float(row["baseline_match_ratio"]) for row in method_rows]),
+                    "avg_preview_match_ratio": safe_mean([float(row["preview_match_ratio"]) for row in method_rows]),
+                    "avg_branch_ratio_0": safe_mean([float(row["branch_ratio_0"]) for row in method_rows]),
+                    "avg_branch_ratio_1": safe_mean([float(row["branch_ratio_1"]) for row in method_rows]),
+                    "avg_branch_ratio_2": safe_mean([float(row["branch_ratio_2"]) for row in method_rows]),
+                    "avg_branch_ratio_3": safe_mean([float(row["branch_ratio_3"]) for row in method_rows]),
+                }
+            )
+
+    csv_path = os.path.join(save_dir, "branch_diagnostics.csv")
+    fieldnames = [
+        "traj_type",
+        "method",
+        "avg_selected_unique_branch_count",
+        "avg_dominant_branch_id",
+        "avg_dominant_branch_ratio",
+        "single_branch_collapse_rate",
+        "all_zero_rate",
+        "avg_baseline_match_ratio",
+        "avg_preview_match_ratio",
+        "avg_branch_ratio_0",
+        "avg_branch_ratio_1",
+        "avg_branch_ratio_2",
+        "avg_branch_ratio_3",
+    ]
+    with open(csv_path, "w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=fieldnames)
+        writer.writeheader()
+        writer.writerows(diag_rows)
+
+
+def save_benchmark_table(save_dir: str, rows: List[Dict[str, object]]) -> None:
+    traj_types = [traj for traj in DEFAULT_BENCHMARK_TRAJ_TYPES if any(row["traj_type"] == traj for row in rows)]
+    methods = sorted({row["method"] for row in rows})
+    benchmark_rows: List[Dict[str, object]] = []
+    for traj_name in traj_types:
+        for method in methods:
+            method_rows = [row for row in rows if row["traj_type"] == traj_name and row["method"] == method]
+            if not method_rows:
+                continue
+            near_limit_vals = [
+                float(row["steps_taken"] if row["first_near_limit_step"] < 0 else row["first_near_limit_step"])
+                for row in method_rows
+            ]
+            benchmark_rows.append(
+                {
+                    "traj_type": traj_name,
+                    "method": method,
+                    "completed_full_rate": safe_mean([float(row["completed_full"]) for row in method_rows]),
+                    "avg_mean_track_error": safe_mean([float(row["mean_track_error"]) for row in method_rows]),
+                    "avg_mean_active_steer_deg": safe_mean([float(row["mean_active_steer_deg"]) for row in method_rows]),
+                    "avg_mean_active_steer_change_deg": safe_mean([float(row["mean_active_steer_change_deg"]) for row in method_rows]),
+                    "avg_first_near_limit_step": safe_mean(near_limit_vals),
+                    "avg_min_margin_deg": safe_mean([float(row["min_margin_deg"]) for row in method_rows]),
+                }
+            )
+
+    csv_path = os.path.join(save_dir, "benchmark_table.csv")
+    fieldnames = [
+        "traj_type",
+        "method",
+        "completed_full_rate",
+        "avg_mean_track_error",
+        "avg_mean_active_steer_deg",
+        "avg_mean_active_steer_change_deg",
+        "avg_first_near_limit_step",
+        "avg_min_margin_deg",
+    ]
+    with open(csv_path, "w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=fieldnames)
+        writer.writeheader()
+        writer.writerows(benchmark_rows)
+
+
+def evaluate_rl_checkpoint(config: EvalConfig, checkpoint_path: str, train_args: Dict) -> List[Dict[str, object]]:
+    temp_config = EvalConfig(**{**config.__dict__, "checkpoint_path": checkpoint_path})
+    traj_types = temp_config.traj_types or list(DEFAULT_BENCHMARK_TRAJ_TYPES)
+    rl_args = merge_eval_args(train_args, temp_config, "rl", traj_types[0] if traj_types else None)
+    alg = create_rl_alg(temp_config, rl_args)
+    rows: List[Dict[str, object]] = []
+
+    rl_case_args = merge_eval_args(train_args, temp_config, "rl", traj_types[0] if traj_types else None)
+    for traj_index, traj_name in enumerate(traj_types):
+        plot_bounds_unused = None
+        env_args = merge_eval_args(train_args, temp_config, "rl", traj_name)
+        env = create_eval_env(env_args)
+        for ep in range(temp_config.num_episodes):
+            seed = temp_config.seed + traj_index * temp_config.num_episodes + ep
+            data = run_single_episode(env, "rl", alg, seed=seed, ref_time=temp_config.ref_time)
+            row = summarize_episode(
+                data,
+                "rl",
+                traj_name,
+                ep,
+                episode_steps=temp_config.episode_steps,
+                near_limit_threshold_deg=temp_config.near_limit_threshold_deg,
+            )
+            row["checkpoint_path"] = checkpoint_path
+            row["checkpoint_step"] = parse_checkpoint_step(checkpoint_path)
+            row["checkpoint_kind"] = parse_checkpoint_kind(checkpoint_path)
+            rows.append(row)
+    return rows
+
+
+def save_collapse_study(config: EvalConfig) -> List[Dict[str, object]]:
+    ensure_dir(config.save_dir)
+    train_args = load_train_args(config.checkpoint_path)
+    checkpoint_paths = list_checkpoint_paths(config.checkpoint_path, limit=config.collapse_limit)
+    if not checkpoint_paths:
+        raise FileNotFoundError(f"No checkpoints found near {config.checkpoint_path}")
+
+    all_rows: List[Dict[str, object]] = []
+    for ckpt in checkpoint_paths:
+        ckpt_rows = evaluate_rl_checkpoint(config, ckpt, train_args)
+        all_rows.extend(ckpt_rows)
+        step = parse_checkpoint_step(ckpt)
+        kind = parse_checkpoint_kind(ckpt)
+        dom = safe_mean([float(r["dominant_branch_ratio"]) for r in ckpt_rows])
+        uniq = safe_mean([float(r["selected_unique_branch_count"]) for r in ckpt_rows])
+        zero = safe_mean([float(r["selected_all_zero"]) for r in ckpt_rows])
+        err = safe_mean([float(r["mean_track_error"]) for r in ckpt_rows])
+        print(
+            f"collapse-study step={step} ({kind}), unique_branch={uniq:.3f}, dom_ratio={dom:.3f}, all_zero={zero:.3f}, mean_err={err:.4f}"
+        )
+
+    csv_path = os.path.join(config.save_dir, "collapse_study.csv")
+    fieldnames = [
+        "checkpoint_step",
+        "checkpoint_path",
+        "checkpoint_kind",
+        "traj_type",
+        "episode",
+        "completed_full",
+        "mean_track_error",
+        "selected_unique_branch_count",
+        "dominant_branch_id",
+        "dominant_branch_ratio",
+        "single_branch_collapse",
+        "selected_all_zero",
+        "baseline_match_ratio",
+        "preview_match_ratio",
+        "branch_ratio_0",
+        "branch_ratio_1",
+        "branch_ratio_2",
+        "branch_ratio_3",
+    ]
+    with open(csv_path, "w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=fieldnames)
+        writer.writeheader()
+        for row in all_rows:
+            writer.writerow({k: row.get(k, None) for k in fieldnames})
+
+    grouped_steps = sorted({int(row["checkpoint_step"]) for row in all_rows})
+    mean_unique = []
+    mean_dom = []
+    mean_zero = []
+    mean_match = []
+    mean_err = []
+    for step in grouped_steps:
+        rows = [row for row in all_rows if int(row["checkpoint_step"]) == step]
+        mean_unique.append(safe_mean([float(r["selected_unique_branch_count"]) for r in rows]))
+        mean_dom.append(safe_mean([float(r["dominant_branch_ratio"]) for r in rows]))
+        mean_zero.append(safe_mean([float(r["selected_all_zero"]) for r in rows]))
+        mean_match.append(safe_mean([float(r["baseline_match_ratio"]) for r in rows]))
+        mean_err.append(safe_mean([float(r["mean_track_error"]) for r in rows]))
+
+    fig = plt.figure(figsize=(12, 10))
+    ax1 = fig.add_subplot(2, 2, 1)
+    ax1.plot(grouped_steps, mean_unique, marker="o")
+    ax1.set_title("Mean Unique Branch Count")
+    ax1.grid(True)
+
+    ax2 = fig.add_subplot(2, 2, 2)
+    ax2.plot(grouped_steps, mean_dom, marker="o", label="dominant ratio")
+    ax2.plot(grouped_steps, mean_zero, marker="o", label="all-zero rate")
+    ax2.plot(grouped_steps, mean_match, marker="o", label="baseline match")
+    ax2.set_title("Collapse Indicators")
+    ax2.grid(True)
+    ax2.legend()
+
+    ax3 = fig.add_subplot(2, 2, 3)
+    ax3.plot(grouped_steps, mean_err, marker="o")
+    ax3.set_title("Mean Track Error")
+    ax3.grid(True)
+
+    ax4 = fig.add_subplot(2, 2, 4)
+    collapse_rate = []
+    for step in grouped_steps:
+        rows = [row for row in all_rows if int(row["checkpoint_step"]) == step]
+        collapse_rate.append(safe_mean([float(r["single_branch_collapse"]) for r in rows]))
+    ax4.plot(grouped_steps, collapse_rate, marker="o")
+    ax4.set_title("Single-Branch Collapse Rate")
+    ax4.grid(True)
+
+    fig.tight_layout()
+    fig.savefig(os.path.join(config.save_dir, "collapse_study.png"))
+    plt.close(fig)
+    return all_rows
+
+
 def evaluate_methods(config: EvalConfig) -> List[Dict[str, object]]:
     ensure_dir(config.save_dir)
     train_args = load_train_args(config.checkpoint_path)
-    traj_types = config.traj_types or ["snake5_easy", "snake5_medium", "snake5_hard"]
+    traj_types = config.traj_types or list(DEFAULT_BENCHMARK_TRAJ_TYPES)
     methods = config.methods or list(METHODS)
 
     if "rl" in methods:
@@ -627,7 +1052,14 @@ def evaluate_methods(config: EvalConfig) -> List[Dict[str, object]]:
                 seed = int(case["seed"])
                 plot_bounds = plot_bounds_by_episode[ep]
                 data = run_single_episode(env, method, alg, seed=seed, ref_time=config.ref_time)
-                row = summarize_episode(data, method, traj_name, ep)
+                row = summarize_episode(
+                    data,
+                    method,
+                    traj_name,
+                    ep,
+                    episode_steps=config.episode_steps,
+                    near_limit_threshold_deg=config.near_limit_threshold_deg,
+                )
                 summary_rows.append(row)
 
                 if config.save_fig:
@@ -646,12 +1078,16 @@ def evaluate_methods(config: EvalConfig) -> List[Dict[str, object]]:
 
                 print(
                     f"method={method}, traj={traj_name}, ep={ep + 1}/{config.num_episodes}, "
-                    f"ret={row['episode_return']:.3f}, mean_err={row['mean_track_error']:.4f}, "
-                    f"min_margin_deg={row['min_margin_deg']:.2f}, limit_hits={row['limit_hit_count']:.0f}"
+                    f"complete={row['completed_full']}, first_near_limit_step={row['first_near_limit_step']}, "
+                    f"mean_err={row['mean_track_error']:.4f}, dom_branch={int(row['dominant_branch_id'])}, "
+                    f"dom_ratio={row['dominant_branch_ratio']:.3f}, baseline_match={row['baseline_match_ratio']:.3f}, "
+                    f"all_zero={int(row['selected_all_zero'])}"
                 )
 
     save_summary_csv(config.save_dir, summary_rows)
     save_summary_json(config.save_dir, summary_rows)
+    save_benchmark_table(config.save_dir, summary_rows)
+    save_branch_diagnostics_table(config.save_dir, summary_rows)
     save_method_comparison_plot(config.save_dir, summary_rows)
     save_method_ranking_plot(config.save_dir, summary_rows)
     return summary_rows
@@ -670,7 +1106,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--episode-steps", type=int, default=900, help="Evaluation horizon for each fixed snake path.")
     parser.add_argument("--seed", type=int, default=12345, help="Evaluation seed.")
     parser.add_argument("--ref-time", type=float, default=None, help="Fixed reference time.")
-    parser.add_argument("--traj-types", nargs="+", default=["snake5_easy", "snake5_medium", "snake5_hard"])
+    parser.add_argument("--traj-types", nargs="+", default=list(DEFAULT_BENCHMARK_TRAJ_TYPES))
     parser.add_argument("--methods", nargs="+", default=["nearest_angle", "rule_preview", "rl"], choices=METHODS)
     parser.add_argument("--render", dest="render", action="store_true")
     parser.add_argument("--no-render", dest="render", action="store_false")
@@ -683,6 +1119,9 @@ def parse_args() -> argparse.Namespace:
     parser.set_defaults(save_anim=True)
     parser.add_argument("--anim-fps", type=int, default=16)
     parser.add_argument("--anim-format", type=str, default="gif", choices=["gif", "mp4"])
+    parser.add_argument("--near-limit-threshold-deg", type=float, default=10.0)
+    parser.add_argument("--collapse-study", action="store_true", help="Sweep checkpoints and plot branch-collapse indicators for RL.")
+    parser.add_argument("--collapse-limit", type=int, default=0, help="Use only the most recent N checkpoints for collapse study; 0 means all.")
     return parser.parse_args()
 
 
@@ -699,13 +1138,19 @@ def make_eval_config(cli_args: argparse.Namespace) -> EvalConfig:
         save_anim=cli_args.save_anim,
         anim_fps=cli_args.anim_fps,
         anim_format=cli_args.anim_format,
+        near_limit_threshold_deg=cli_args.near_limit_threshold_deg,
         traj_types=cli_args.traj_types,
         ref_time=cli_args.ref_time,
         methods=cli_args.methods,
+        collapse_study=cli_args.collapse_study,
+        collapse_limit=cli_args.collapse_limit,
     )
 
 
 if __name__ == "__main__":
     cli_args = parse_args()
     config = make_eval_config(cli_args)
-    evaluate_methods(config)
+    if config.collapse_study:
+        save_collapse_study(config)
+    else:
+        evaluate_methods(config)

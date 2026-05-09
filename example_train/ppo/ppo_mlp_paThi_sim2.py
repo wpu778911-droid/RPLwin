@@ -95,7 +95,7 @@ if __name__ == "__main__":
     parser.add_argument("--eval_save", type=str, default=False)
 
     parser.add_argument("--save_folder", type=str, default="results/PPO_paThi_sim2")
-    parser.add_argument("--apprfunc_save_interval", type=int, default=100)
+    parser.add_argument("--apprfunc_save_interval", type=int, default=50)
     parser.add_argument("--log_save_interval", type=int, default=10)
 
     args = vars(parser.parse_args())

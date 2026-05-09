@@ -1,0 +1,3 @@
+traj_type,steps,mean_pos_err,max_pos_err,rms_pos_err,mean_abs_yaw_err_deg,max_abs_yaw_err_deg,mean_speed,max_speed,output_dir
+line_forward,1500,0.0020667402390313226,0.14073550726344922,0.015126171479661932,0.1950237483022892,15.438672731951682,0.10143389237262708,0.25223105680747665,E:\StudyApp\Gops\install\GOPS-dev\GraduateResult\MPCChassisInverse\line_forward
+rounded_rect,1500,0.002481086493975365,0.14073602309922906,0.015179021736034108,0.2483369424858243,15.438809335735082,0.11067332183603079,0.25223157957825904,E:\StudyApp\Gops\install\GOPS-dev\GraduateResult\MPCChassisInverse\rounded_rect

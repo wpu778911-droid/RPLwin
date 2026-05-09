@@ -1,0 +1,10 @@
+\begin{tabular}{lccccc}
+\toprule
+方法 & $\bar t_c$/ms & $t_{c,\max}$/ms & 是否在线优化 & 是否使用IK & 实时性比例 \\
+\midrule
+PID + IK & 0.258 & 0.873 & No & Yes & 0.0052 \\
+MPC + IK & 0.965 & 3.426 & Yes & Yes & 0.0193 \\
+DSACT & 0.789 & 1.784 & No & No & 0.0158 \\
+AC-DSACT & 0.756 & 1.603 & No & No & 0.0151 \\
+\bottomrule
+\end{tabular}

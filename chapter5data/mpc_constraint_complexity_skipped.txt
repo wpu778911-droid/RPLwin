@@ -1,0 +1,1 @@
+current MPC implementation only constrains chassis acceleration inside the closed-form solver; wheel angle, steering-rate and wheel-speed limits are handled by the downstream IK/safety allocation, so optimizer-level constraint complexity cannot be switched without changing the controller.

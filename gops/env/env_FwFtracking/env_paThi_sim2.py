@@ -1,4 +1,4 @@
-from typing import Dict, List, Optional, Sequence, Tuple
+﻿from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 from gym import spaces
@@ -269,6 +269,57 @@ def _default_snake5_hard_params() -> Dict[str, float]:
     )
 
 
+
+def _default_long_snake_params() -> Dict[str, float]:
+    return _make_progressive_snake_params(
+        num_bends=8,
+        segment_length=0.82,
+        amp_start=0.10,
+        amp_end=1.00,
+        amp_power=1.20,
+        x_start=-3.15,
+        sign_start=1,
+    )
+
+
+def _default_local_sharp_turn_params() -> Dict[str, float]:
+    return {
+        "family": "sharp_turn_chain",
+        "x_start": -3.0,
+        "y_scale": 1.0,
+        "stretch": 1.20,
+    }
+
+
+def _default_eight_general_params() -> Dict[str, float]:
+    return {
+        "family": "eight_general",
+        "ax": 0.90,
+        "ay": 0.82,
+        "wx": 1.0,
+        "wy": 2.2,
+        "phase": 0.35,
+    }
+
+
+def _default_switchback_general_params() -> Dict[str, float]:
+    return {
+        "family": "switchback_chain",
+        "x_start": -3.05,
+        "y_scale": 1.18,
+        "stretch": 1.18,
+    }
+
+
+def _default_mixed_combo_params() -> Dict[str, float]:
+    return {
+        "family": "mixed_combo",
+        "x_start": -3.2,
+        "y_scale": 1.0,
+        "stretch": 1.0,
+    }
+
+
 def _progressive_snake_pos_vel(t: float, v: float, params: Dict[str, float]) -> Tuple[float, float, float, float]:
     x = float(params["x_start"] + v * t)
     local_x = x - float(params["x_start"])
@@ -375,6 +426,60 @@ def _trap_chain_pos_vel(t: float, v: float, params: Dict[str, float]) -> Tuple[f
     return x, y, v, float(v * dy_dx)
 
 
+
+def _sharp_turn_chain_pos_vel(t: float, v: float, params: Dict[str, float]) -> Tuple[float, float, float, float]:
+    x = float(params["x_start"] + v * t)
+    z = float(params["stretch"] * x)
+    exp1 = np.exp(-((z + 0.95) ** 2) / 0.06)
+    exp2 = np.exp(-((z + 0.05) ** 2) / 0.035)
+    exp3 = np.exp(-((z - 0.95) ** 2) / 0.08)
+    y = float(params["y_scale"] * (0.10 * np.sin(0.9 * z) + 0.95 * exp1 - 1.30 * exp2 + 0.85 * exp3))
+    dy_dz = float(
+        params["y_scale"]
+        * (
+            0.10 * 0.9 * np.cos(0.9 * z)
+            + 0.95 * exp1 * (-2.0 * (z + 0.95) / 0.06)
+            - 1.30 * exp2 * (-2.0 * (z + 0.05) / 0.035)
+            + 0.85 * exp3 * (-2.0 * (z - 0.95) / 0.08)
+        )
+    )
+    dy_dx = float(params["stretch"] * dy_dz)
+    return x, y, v, float(v * dy_dx)
+
+
+def _mixed_combo_pos_vel(t: float, v: float, params: Dict[str, float]) -> Tuple[float, float, float, float]:
+    x = float(params["x_start"] + v * t)
+    z = float(params["stretch"] * (x - params["x_start"]))
+    exp1 = np.exp(-((z - 1.55) ** 2) / 0.11)
+    exp2 = np.exp(-((z - 3.05) ** 2) / 0.06)
+    tanh1 = np.tanh(3.4 * (z - 4.15))
+    tanh2 = np.tanh(3.8 * (z - 5.10))
+    y = float(
+        params["y_scale"]
+        * (
+            0.22 * np.sin(1.15 * z)
+            + 0.30 * np.sin(2.85 * z + 0.45)
+            + 0.88 * exp1
+            - 1.02 * exp2
+            + 0.72 * tanh1
+            - 0.68 * tanh2
+        )
+    )
+    dy_dz = float(
+        params["y_scale"]
+        * (
+            0.22 * 1.15 * np.cos(1.15 * z)
+            + 0.30 * 2.85 * np.cos(2.85 * z + 0.45)
+            + 0.88 * exp1 * (-2.0 * (z - 1.55) / 0.11)
+            - 1.02 * exp2 * (-2.0 * (z - 3.05) / 0.06)
+            + 0.72 * 3.4 * (1.0 - tanh1**2)
+            - 0.68 * 3.8 * (1.0 - tanh2**2)
+        )
+    )
+    dy_dx = float(params["stretch"] * dy_dz)
+    return x, y, v, float(v * dy_dx)
+
+
 def get_ref_state_by_type(
     t: float, traj_type: str, speed_scale: float = 1.0, traj_params: Optional[Dict[str, float]] = None
 ) -> np.ndarray:
@@ -459,6 +564,21 @@ def get_ref_state_by_type(
     elif traj_type == "snake5_hard":
         params = _default_snake5_hard_params() if traj_params is None else traj_params
         x, y, dx, dy = _progressive_snake_pos_vel(t, v, params)
+    elif traj_type == "long_snake":
+        params = _default_long_snake_params() if traj_params is None else traj_params
+        x, y, dx, dy = _progressive_snake_pos_vel(t, v, params)
+    elif traj_type == "local_sharp_turn":
+        params = _default_local_sharp_turn_params() if traj_params is None else traj_params
+        x, y, dx, dy = _sharp_turn_chain_pos_vel(t, v, params)
+    elif traj_type == "eight_general":
+        params = _default_eight_general_params() if traj_params is None else traj_params
+        x, y, dx, dy = _lissajous_pos_vel(t, v, params)
+    elif traj_type == "switchback_general":
+        params = _default_switchback_general_params() if traj_params is None else traj_params
+        x, y, dx, dy = _switchback_chain_pos_vel(t, v, params)
+    elif traj_type == "mixed_combo":
+        params = _default_mixed_combo_params() if traj_params is None else traj_params
+        x, y, dx, dy = _mixed_combo_pos_vel(t, v, params)
     elif traj_type == "train_generator":
         params = _sample_train_generator_params(np.random.default_rng()) if traj_params is None else traj_params
         family = str(params.get("family", "progressive_snake"))
@@ -535,6 +655,16 @@ class PathRefContext(Context):
             self.traj_params = _default_snake5_medium_params()
         elif self.traj_type == "snake5_hard":
             self.traj_params = _default_snake5_hard_params()
+        elif self.traj_type == "long_snake":
+            self.traj_params = _default_long_snake_params()
+        elif self.traj_type == "local_sharp_turn":
+            self.traj_params = _default_local_sharp_turn_params()
+        elif self.traj_type == "eight_general":
+            self.traj_params = _default_eight_general_params()
+        elif self.traj_type == "switchback_general":
+            self.traj_params = _default_switchback_general_params()
+        elif self.traj_type == "mixed_combo":
+            self.traj_params = _default_mixed_combo_params()
         else:
             self.traj_params = None
 

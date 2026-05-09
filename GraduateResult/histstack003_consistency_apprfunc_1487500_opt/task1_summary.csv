@@ -1,0 +1,2 @@
+traj_type,episodes,completed_full_rate,mean_pos_err,std_pos_err,max_pos_err,rms_pos_err,mean_abs_yaw_err_deg,max_abs_yaw_err_deg,mean_speed,max_speed,mean_ctrl_energy,mean_steps_taken
+rounded_rect,1,1.0,0.00792543962597847,0.0,0.1314476728439331,0.014794610440731049,0.7842281265139951,9.888389295413035,0.1116943508386612,0.23293714225292206,1.913759708404541,1500.0

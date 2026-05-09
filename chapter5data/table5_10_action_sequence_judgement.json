@@ -1,0 +1,8 @@
+{
+  "action_chunking_better_than_dsact_on_representative_path": true,
+  "best_tracking_method": "AC-DSACT-E1",
+  "best_smoothness_method": "AC-DSACT-E1",
+  "e3_error_accumulation_risk": false,
+  "recommended_figures": "fig5_18, fig5_19, fig5_20; use fig5_21 only if discussing action smoothness caveats",
+  "not_recommended_as_core": "E2 is eval override from E3, not an independently trained checkpoint"
+}
