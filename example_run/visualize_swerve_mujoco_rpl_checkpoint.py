@@ -68,9 +68,21 @@ def build_env_and_alg(
     checkpoint: Path,
     episode_steps: Optional[int],
     traj_type: Optional[str],
+    override_env_id: Optional[str] = None,
+    override_xml_path: Optional[str] = None,
+    override_follow_dist: Optional[float] = None,
+    override_terminate_ball_dist: Optional[float] = None,
 ) -> Tuple[object, object, Dict]:
     train_args, _ = load_train_args(checkpoint)
     eval_args = prepare_args_for_eval(train_args, episode_steps, traj_type)
+    if override_env_id:
+        eval_args["env_id"] = override_env_id
+    if override_xml_path:
+        eval_args["xml_path"] = str(Path(override_xml_path).resolve())
+    if override_follow_dist is not None:
+        eval_args["follow_dist"] = float(override_follow_dist)
+    if override_terminate_ball_dist is not None:
+        eval_args["terminate_ball_dist"] = float(override_terminate_ball_dist)
     eval_args["is_render"] = False
     env = create_env(**eval_args)
     alg_args = complete_alg_args(env, eval_args)
@@ -153,6 +165,10 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--seed", type=int, default=None)
     parser.add_argument("--episode-steps", type=int, default=None)
     parser.add_argument("--traj-type", default=None)
+    parser.add_argument("--override-env-id", default=None)
+    parser.add_argument("--override-xml-path", default=None)
+    parser.add_argument("--override-follow-dist", type=float, default=None)
+    parser.add_argument("--override-terminate-ball-dist", type=float, default=None)
     parser.add_argument("--ref-time", type=float, default=None)
     parser.add_argument("--speed", type=float, default=1.0, help="Playback speed multiplier.")
     parser.add_argument("--loop", action="store_true", help="Replay the episode until the viewer closes.")
@@ -162,18 +178,32 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> None:
     args = parse_args()
-    eval_dir = find_eval_dir(args.eval_dir, args.label_contains)
-    defaults = load_eval_defaults(eval_dir)
+    if args.checkpoint and args.eval_dir is None:
+        eval_dir = None
+        defaults = {}
+    else:
+        eval_dir = find_eval_dir(args.eval_dir, args.label_contains)
+        defaults = load_eval_defaults(eval_dir)
     checkpoint = Path(args.checkpoint or defaults["checkpoint"]).resolve()
     seed = int(args.seed if args.seed is not None else defaults.get("seed", 12345))
     episode_steps = args.episode_steps if args.episode_steps is not None else defaults.get("episode_steps")
     traj_type = args.traj_type if args.traj_type is not None else defaults.get("traj_type")
     ref_time = args.ref_time if args.ref_time is not None else defaults.get("ref_time")
 
-    env, alg, eval_args = build_env_and_alg(checkpoint, episode_steps, traj_type)
-    print(f"eval_dir={eval_dir}")
+    env, alg, eval_args = build_env_and_alg(
+        checkpoint,
+        episode_steps,
+        traj_type,
+        override_env_id=args.override_env_id,
+        override_xml_path=args.override_xml_path,
+        override_follow_dist=args.override_follow_dist,
+        override_terminate_ball_dist=args.override_terminate_ball_dist,
+    )
+    print(f"eval_dir={eval_dir if eval_dir is not None else '<direct checkpoint>'}")
     print(f"checkpoint={checkpoint}")
     print(f"env_id={eval_args.get('env_id')}")
+    print(f"xml_path={eval_args.get('xml_path')}")
+    print(f"follow_dist={eval_args.get('follow_dist')}, terminate_ball_dist={eval_args.get('terminate_ball_dist')}")
     print(f"episode_index={args.episode_index}, seed={seed + args.episode_index}")
     print(f"episode_steps={eval_args.get('episode_steps')}, traj_type={eval_args.get('traj_type')}")
 

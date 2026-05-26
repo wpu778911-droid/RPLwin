@@ -1,0 +1,285 @@
+<mujoco model="chassis_car_sim_swerve_mpc_robot_urdf1500">
+  <compiler angle="radian" coordinate="local" autolimits="true"/>
+  <option timestep="0.005" integrator="Euler" gravity="0 0 -9.81"/>
+  <size njmax="4000" nconmax="4000"/>
+
+  <asset>
+    <texture name="tex_checker" type="2d" builtin="checker" width="1024" height="1024" rgb1="0.22 0.22 0.22" rgb2="0.32 0.32 0.32"/>
+    <material name="mat_ground" texture="tex_checker" texrepeat="100 100" reflectance="0.05"/>
+    <mesh name="mesh_LiDAR_b" file="URDF1500/meshes_simplified_1500/LiDAR_b.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="mesh_LiDAR_f" file="URDF1500/meshes_simplified_1500/LiDAR_f.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="mesh_LiDAR_top" file="URDF1500/meshes_simplified_1500/LiDAR_top.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="mesh_arm_left_flange" file="URDF1500/meshes_simplified_1500/arm_left_flange.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="mesh_arm_right_flange" file="URDF1500/meshes_simplified_1500/arm_right_flange.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="mesh_armleft_Link_1" file="URDF1500/meshes_simplified_1500/armleft_Link_1.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="mesh_armleft_Link_2" file="URDF1500/meshes_simplified_1500/armleft_Link_2.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="mesh_armleft_Link_3" file="URDF1500/meshes_simplified_1500/armleft_Link_3.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="mesh_armleft_Link_4" file="URDF1500/meshes_simplified_1500/armleft_Link_4.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="mesh_armleft_Link_5" file="URDF1500/meshes_simplified_1500/armleft_Link_5.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="mesh_armleft_Link_6" file="URDF1500/meshes_simplified_1500/armleft_Link_6.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="mesh_armleft_Link_7" file="URDF1500/meshes_simplified_1500/armleft_Link_7.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="mesh_armright_Link_1" file="URDF1500/meshes_simplified_1500/armright_Link_1.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="mesh_armright_Link_2" file="URDF1500/meshes_simplified_1500/armright_Link_2.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="mesh_armright_Link_3" file="URDF1500/meshes_simplified_1500/armright_Link_3.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="mesh_armright_Link_4" file="URDF1500/meshes_simplified_1500/armright_Link_4.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="mesh_armright_Link_5" file="URDF1500/meshes_simplified_1500/armright_Link_5.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="mesh_armright_Link_6" file="URDF1500/meshes_simplified_1500/armright_Link_6.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="mesh_armright_Link_7" file="URDF1500/meshes_simplified_1500/armright_Link_7.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="mesh_battery_l" file="URDF1500/meshes_simplified_1500/battery_l.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="mesh_battery_r" file="URDF1500/meshes_simplified_1500/battery_r.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="mesh_chassis_Ib_wheel_Link_1" file="URDF1500/meshes_simplified_1500/chassis_Ib_wheel_Link_1.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="mesh_chassis_Ib_wheel_Link_2" file="URDF1500/meshes_simplified_1500/chassis_Ib_wheel_Link_2.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="mesh_chassis_If_wheel_Link_1" file="URDF1500/meshes_simplified_1500/chassis_If_wheel_Link_1.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="mesh_chassis_If_wheel_Link_2" file="URDF1500/meshes_simplified_1500/chassis_If_wheel_Link_2.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="mesh_chassis_base_link" file="URDF1500/meshes_simplified_1500/chassis_base_link.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="mesh_chassis_rb_wheel_Link_1" file="URDF1500/meshes_simplified_1500/chassis_rb_wheel_Link_1.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="mesh_chassis_rb_wheel_Link_2" file="URDF1500/meshes_simplified_1500/chassis_rb_wheel_Link_2.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="mesh_chassis_rf_wheel_Link_1" file="URDF1500/meshes_simplified_1500/chassis_rf_wheel_Link_1.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="mesh_chassis_rf_wheel_Link_2" file="URDF1500/meshes_simplified_1500/chassis_rf_wheel_Link_2.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="mesh_hand_l" file="URDF1500/meshes_simplified_1500/hand_l.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="mesh_hand_r" file="URDF1500/meshes_simplified_1500/hand_r.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="mesh_head_pitch" file="URDF1500/meshes_simplified_1500/head_pitch.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="mesh_head_yaw" file="URDF1500/meshes_simplified_1500/head_yaw.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="mesh_lift" file="URDF1500/meshes_simplified_1500/lift.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="mesh_waist_pitch" file="URDF1500/meshes_simplified_1500/waist_pitch.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="mesh_waist_yaw" file="URDF1500/meshes_simplified_1500/waist_yaw.stl" scale="0.001 0.001 0.001"/>
+  </asset>
+
+  <default>
+    <joint damping="1.0" armature="0.01"/>
+    <geom contype="0" conaffinity="0"/>
+    <default class="collide">
+      <geom contype="1" conaffinity="1" condim="3" friction="1.0 0.05 0.005" solref="0.02 1" solimp="0.9 0.95 0.001"/>
+    </default>
+    <default class="wheel_contact">
+      <geom contype="1" conaffinity="1" condim="6" friction="1.5 0.02 0.002" solref="0.01 1" solimp="0.95 0.99 0.001"/>
+    </default>
+  </default>
+
+  <worldbody>
+    <light name="sun" directional="true" pos="0 0 5" dir="0 0 -1"/>
+    <geom name="ground" type="plane" size="200 200 0.1" class="collide" material="mat_ground"/>
+
+    <body name="target_ball" pos="0 0 0.55" mocap="true">
+      <geom name="target_ball_geom" type="capsule" size="0.035 0.18" rgba="1 0.05 0.02 0.9" contype="0" conaffinity="0"/>
+      <geom name="target_ground_shadow" type="cylinder" pos="0 0 -0.53" size="0.12 0.003" rgba="1 0.05 0.02 0.28" contype="0" conaffinity="0"/>
+      <site name="target_marker" pos="0 0 0.22" size="0.07" rgba="1 0.05 0.02 1"/>
+    </body>
+
+    <body name="follow_ref" pos="0 0 0.55" mocap="true">
+      <geom name="follow_ref_geom" type="capsule" size="0.03 0.16" rgba="0.05 0.35 1 0.85" contype="0" conaffinity="0"/>
+      <geom name="follow_ground_shadow" type="cylinder" pos="0 0 -0.53" size="0.10 0.003" rgba="0.05 0.35 1 0.25" contype="0" conaffinity="0"/>
+      <site name="follow_marker" pos="0 0 0.20" size="0.06" rgba="0.05 0.35 1 1"/>
+    </body>
+
+    <body name="base_x" pos="0 0 0">
+      <inertial pos="0 0 0" mass="0.05" diaginertia="5e-4 5e-4 5e-4"/>
+      <joint name="joint_x" type="slide" axis="1 0 0" damping="0.05" frictionloss="0.0" range="-100 100"/>
+
+      <body name="base_y" pos="0 0 0">
+        <inertial pos="0 0 0" mass="0.05" diaginertia="5e-4 5e-4 5e-4"/>
+        <joint name="joint_y" type="slide" axis="0 1 0" damping="0.05" frictionloss="0.0" range="-100 100"/>
+
+        <body name="base" pos="0 0 0">
+          <joint name="joint_yaw" type="hinge" axis="0 0 1" damping="0.05" frictionloss="0.0"/>
+          <inertial pos="0 0 0.25" mass="0.05" diaginertia="5e-4 5e-4 5e-4"/>
+          <site name="base_center" pos="0 0 0.25" size="0.03" rgba="0.1 1 0.1 0.8"/>
+          <body name="urdf1500_base_footprint">
+            <body name="chassis_base_link" pos="0 0 0">
+              <inertial pos="-0.046691 -0.001557 0.600965" mass="25.242843" diaginertia="5.984706 5.658458 1.437904"/>
+              <geom name="chassis_base_link_visual_0" type="mesh" mesh="mesh_chassis_base_link" pos="-0 -0 0.04" rgba="0.811765 0.843137 0.909804 1.000000" contype="0" conaffinity="0"/>
+              <geom name="urdf1500_chassis_collision" type="box" class="collide" pos="0 0 0.23" size="0.42 0.34 0.09" rgba="0.2 0.5 0.9 0.16"/>
+              <body name="LiDAR_top" pos="-0.077 -0 1.642501">
+                <inertial pos="0.000188 3e-06 -0.025305" euler="0 -0 -3.141593" mass="0.394035" diaginertia="0.000198 0.000196 0.000184"/>
+                <geom name="LiDAR_top_visual_0" type="mesh" mesh="mesh_LiDAR_top" pos="0.077 0 -1.602501" rgba="0.811765 0.843137 0.909804 1.000000" contype="0" conaffinity="0"/>
+              </body>
+              <body name="LiDAR_f" pos="0.220969 0.2007 0.366023">
+                <inertial pos="-0.005051 -0.002046 -0.032549" euler="0.133182 -0.226064 2.602854" mass="0.32781" diaginertia="0.000243 0.000197 0.000117"/>
+                <geom name="LiDAR_f_visual_0" type="mesh" mesh="mesh_LiDAR_f" pos="-0.220969 -0.2007 -0.326023" rgba="0.200000 0.600000 1.000000 1.000000" contype="0" conaffinity="0"/>
+              </body>
+              <body name="LiDAR_b" pos="-0.220969 -0.2007 0.366023">
+                <inertial pos="0.004118 0.001604 -0.026108" euler="0.133182 -0.226064 -0.538739" mass="0.418122" diaginertia="0.000275 0.000268 0.000189"/>
+                <geom name="LiDAR_b_visual_0" type="mesh" mesh="mesh_LiDAR_b" pos="0.220969 0.2007 -0.326023" rgba="0.200000 0.600000 1.000000 1.000000" contype="0" conaffinity="0"/>
+              </body>
+              <body name="lift" pos="0.105255 0.002356 0.411354">
+                <inertial pos="0 0 0" mass="2.731649" diaginertia="0.023729 0.018994 0.00794"/>
+                <geom name="lift_visual_0" type="mesh" mesh="mesh_lift" pos="-0.105255 -0.002356 -0.371354" rgba="0.717647 0.811765 0.764706 1.000000" contype="0" conaffinity="0"/>
+                <body name="waist_pitch" pos="0.075248 -0.00236 0.005146">
+                  <inertial pos="0 0 0" mass="8.021207" diaginertia="0.089888 0.083059 0.080608"/>
+                  <geom name="waist_pitch_visual_0" type="mesh" mesh="mesh_waist_pitch" pos="-0.180503 4e-06 -0.3765" rgba="0.862745 0.937255 0.929412 1.000000" contype="0" conaffinity="0"/>
+                  <body name="waist_yaw" pos="0 0 0.126">
+                    <inertial pos="-0.000228 -5.2e-05 0.819531" mass="51.52092" diaginertia="0.843347 0.827422 0.436787"/>
+                    <geom name="waist_yaw_visual_0" type="mesh" mesh="mesh_waist_yaw" pos="-0.180503 4e-06 -0.5025" rgba="1.000000 1.000000 1.000000 1.000000" contype="0" conaffinity="0"/>
+                    <body name="head_yaw" pos="-0.0135 0 0.411">
+                      <inertial pos="-0.004407 -0.009821 0.061286" mass="0.251325" diaginertia="0.000472 0.000443 0.000131"/>
+                      <geom name="head_yaw_visual_0" type="mesh" mesh="mesh_head_yaw" pos="-0.167003 4e-06 -0.9135" rgba="0.611765 0.815686 0.494118 1.000000" contype="0" conaffinity="0"/>
+                      <body name="head_pitch" pos="0 0 0.11">
+                        <inertial pos="0.008885 0.002518 0.046626" mass="1.823396" diaginertia="0.015032 0.010446 0.007381"/>
+                        <geom name="head_pitch_visual_0" type="mesh" mesh="mesh_head_pitch" pos="-0.167003 4e-06 -1.0235" rgba="1.000000 1.000000 1.000000 1.000000" contype="0" conaffinity="0"/>
+                      </body>
+                    </body>
+                    <body name="armleft_Link_1" pos="0 0.056 0.3075">
+                      <inertial pos="0.00091 0.101008 -1e-06" euler="1.570796 -0 -0" mass="4.137375" diaginertia="0.021207 0.020297 0.004688"/>
+                      <geom name="armleft_Link_1_visual_0" type="mesh" mesh="mesh_armleft_Link_1" pos="-0.180503 -0.055996 -0.81" rgba="0.811765 0.843137 0.909804 1.000000" contype="0" conaffinity="0"/>
+                      <body name="armleft_Link_2" pos="0 0.1745 0">
+                        <inertial pos="-0.001487 0.046972 0.619446" euler="1.570796 -1.570796 1.570796" mass="3.324824" diaginertia="0.015791 0.013128 0.006943"/>
+                        <geom name="armleft_Link_2_visual_0" type="mesh" mesh="mesh_armleft_Link_2" pos="-0.180503 -0.230496 -0.81" rgba="0.862745 0.937255 0.929412 1.000000" contype="0" conaffinity="0"/>
+                        <body name="armleft_Link_3" pos="-0 0.287 0">
+                          <inertial pos="-0.000904 -0.056822 -0.005851" euler="1.570796 -0 -0" mass="2.971703" diaginertia="0.010653 0.010027 0.002905"/>
+                          <geom name="armleft_Link_3_visual_0" type="mesh" mesh="mesh_armleft_Link_3" pos="-0.180503 -0.517496 -0.81" rgba="1.000000 1.000000 1.000000 1.000000" contype="0" conaffinity="0"/>
+                          <body name="armleft_Link_4" pos="0.018 0 -0">
+                            <inertial pos="-0.016459 0.036769 -0.01037" euler="1.570796 -1.570796 1.570796" mass="2.326151" diaginertia="0.008097 0.006437 0.004077"/>
+                            <geom name="armleft_Link_4_visual_0" type="mesh" mesh="mesh_armleft_Link_4" pos="-0.198503 -0.517496 -0.81" rgba="1.000000 1.000000 1.000000 1.000000" contype="0" conaffinity="0"/>
+                            <body name="armleft_Link_5" pos="-0.018 0.314 0">
+                              <inertial pos="0.000869 -0.113882 -1e-06" euler="0.052223 -1.570796 1.518574" mass="3.218752" diaginertia="0.009773 0.008428 0.004436"/>
+                              <geom name="armleft_Link_5_visual_0" type="mesh" mesh="mesh_armleft_Link_5" pos="-0.180503 -0.831496 -0.81" rgba="0.862745 0.937255 0.929412 1.000000" contype="0" conaffinity="0"/>
+                              <body name="armleft_Link_6" pos="0 0 0">
+                                <inertial pos="0 -0 0.62351" euler="1.570796 -1.570796 1.570796" mass="0.815951" diaginertia="0.00062 0.000576 0.000538"/>
+                                <geom name="armleft_Link_6_visual_0" type="mesh" mesh="mesh_armleft_Link_6" pos="-0.180503 -0.831496 -0.81" rgba="0.862745 0.937255 0.929412 1.000000" contype="0" conaffinity="0"/>
+                                <body name="armleft_Link_7" pos="0 0 0">
+                                  <inertial pos="-4.4e-05 0.036982 0.614145" euler="0 0 1.570796" mass="0.986205" diaginertia="0.002566 0.001932 0.00129"/>
+                                  <geom name="armleft_Link_7_visual_0" type="mesh" mesh="mesh_armleft_Link_7" pos="-0.180503 -0.831496 -0.81" rgba="0.862745 0.937255 0.929412 1.000000" contype="0" conaffinity="0"/>
+                                  <body name="arm_left_flange" pos="0 0.095 -0">
+                                    <inertial pos="0.000136 0.005082 0" mass="0.105035" diaginertia="7.5e-05 4.8e-05 3.2e-05"/>
+                                    <geom name="arm_left_flange_visual_0" type="mesh" mesh="mesh_arm_left_flange" pos="-0.180503 -0.926496 -0.81" rgba="0.874510 0.874510 0.874510 1.000000" contype="0" conaffinity="0"/>
+                                    <body name="hand_l" pos="-0 0.215218 -0">
+                                      <inertial pos="-0.000194 -0.140033 -0" mass="3.442883" diaginertia="0.008583 0.007151 0.003583"/>
+                                      <geom name="hand_l_visual_0" type="mesh" mesh="mesh_hand_l" pos="-0.180503 -1.141714 -0.81" rgba="0.611765 0.658824 0.670588 1.000000" contype="0" conaffinity="0"/>
+                                    </body>
+                                  </body>
+                                </body>
+                              </body>
+                            </body>
+                          </body>
+                        </body>
+                      </body>
+                    </body>
+                    <body name="armright_Link_1" pos="0 -0.056 0.3075">
+                      <inertial pos="-0.00091 -0.101008 -1e-06" euler="-1.570796 -0 -0" mass="4.137375" diaginertia="0.021207 0.020297 0.004688"/>
+                      <geom name="armright_Link_1_visual_0" type="mesh" mesh="mesh_armright_Link_1" pos="-0.180503 0.056004 -0.81" rgba="0.862745 0.937255 0.929412 1.000000" contype="0" conaffinity="0"/>
+                      <body name="armright_Link_2" pos="0 -0.174492 0">
+                        <inertial pos="0.001487 -0.04698 0.619446" euler="1.570796 -1.570796 1.570796" mass="3.324823" diaginertia="0.015791 0.013128 0.006943"/>
+                        <geom name="armright_Link_2_visual_0" type="mesh" mesh="mesh_armright_Link_2" pos="-0.180503 0.230496 -0.81" rgba="1.000000 0.000000 0.000000 1.000000" contype="0" conaffinity="0"/>
+                        <body name="armright_Link_3" pos="-0 -0.287 0">
+                          <inertial pos="0.000903 0.056815 -0.00585" euler="-3.086495 -1.570796 1.515699" mass="2.971576" diaginertia="0.010653 0.010027 0.002904"/>
+                          <geom name="armright_Link_3_visual_0" type="mesh" mesh="mesh_armright_Link_3" pos="-0.180503 0.517496 -0.81" rgba="0.862745 0.937255 0.929412 1.000000" contype="0" conaffinity="0"/>
+                          <body name="armright_Link_4" pos="0.018 -0 -0">
+                            <inertial pos="-0.019541 -0.036777 -0.01037" euler="1.570796 -1.570796 1.570796" mass="2.326137" diaginertia="0.008097 0.006437 0.004077"/>
+                            <geom name="armright_Link_4_visual_0" type="mesh" mesh="mesh_armright_Link_4" pos="-0.198503 0.517496 -0.81" rgba="0.862745 0.937255 0.929412 1.000000" contype="0" conaffinity="0"/>
+                            <body name="armright_Link_5" pos="-0.018 -0.314 0">
+                              <inertial pos="0.000868 0.113874 -0" euler="0.052223 -1.570796 1.518574" mass="3.218864" diaginertia="0.009773 0.008428 0.004436"/>
+                              <geom name="armright_Link_5_visual_0" type="mesh" mesh="mesh_armright_Link_5" pos="-0.180503 0.831496 -0.81" rgba="0.862745 0.937255 0.929412 1.000000" contype="0" conaffinity="0"/>
+                              <body name="armright_Link_6" pos="0 0 0">
+                                <inertial pos="0 -8e-06 0.62351" euler="1.570796 -1.570796 1.570796" mass="0.815951" diaginertia="0.00062 0.000576 0.000538"/>
+                                <geom name="armright_Link_6_visual_0" type="mesh" mesh="mesh_armright_Link_6" pos="-0.180503 0.831496 -0.81" rgba="0.862745 0.937255 0.929412 1.000000" contype="0" conaffinity="0"/>
+                                <body name="armright_Link_7" pos="0 0 0">
+                                  <inertial pos="-4.6e-05 -0.037079 0.614241" euler="-0 -0 -1.570796" mass="0.988733" diaginertia="0.002571 0.001938 0.001291"/>
+                                  <geom name="armright_Link_7_visual_0" type="mesh" mesh="mesh_armright_Link_7" pos="-0.180503 0.831496 -0.81" rgba="0.862745 0.937255 0.929412 1.000000" contype="0" conaffinity="0"/>
+                                  <body name="arm_right_flange" pos="-0 -0.095008 -0">
+                                    <inertial pos="-0.000136 -0.005082 0" mass="0.105035" diaginertia="7.5e-05 4.8e-05 3.2e-05"/>
+                                    <geom name="arm_right_flange_visual_0" type="mesh" mesh="mesh_arm_right_flange" pos="-0.180503 0.926504 -0.81" rgba="0.874510 0.874510 0.874510 1.000000" contype="0" conaffinity="0"/>
+                                    <body name="hand_r" pos="-0 -0.21521 -0">
+                                      <inertial pos="-0.000194 0.140025 -0" mass="3.443386" diaginertia="0.008583 0.007151 0.003583"/>
+                                      <geom name="hand_r_visual_0" type="mesh" mesh="mesh_hand_r" pos="-0.180503 1.141714 -0.81" rgba="1.000000 0.843137 0.823529 1.000000" contype="0" conaffinity="0"/>
+                                    </body>
+                                  </body>
+                                </body>
+                              </body>
+                            </body>
+                          </body>
+                        </body>
+                      </body>
+                    </body>
+                  </body>
+                </body>
+              </body>
+              <body name="chassis_If_wheel_Link_1" pos="0.23 0.218 0.219498">
+                <joint name="steer_fl" type="hinge" axis="-0 0 1" range="-2.96706 2.96706" damping="0.8"/>
+                <inertial pos="0 -0.023127 -0.073632" mass="0.927271" diaginertia="0.002306 0.002287 0.00044"/>
+                <geom name="chassis_If_wheel_Link_1_visual_0" type="mesh" mesh="mesh_chassis_If_wheel_Link_1" pos="-0.23 -0.218 -0.179498" rgba="0.400000 0.800000 0.000000 1.000000" contype="0" conaffinity="0"/>
+                <body name="chassis_If_wheel_Link_2" pos="-0 -0 -0.149498">
+                  <joint name="drive_fl" type="hinge" axis="-0 -1 0" damping="0.05" armature="0.02"/>
+                  <inertial pos="-0.000565 -0.000723 -0.004482" mass="1.627258" diaginertia="0.004166 0.002831 0.002729"/>
+                  <geom name="chassis_If_wheel_Link_2_visual_0" type="mesh" mesh="mesh_chassis_If_wheel_Link_2" pos="-0.23 -0.218 -0.03" rgba="0.254902 0.215686 0.196078 1.000000" contype="0" conaffinity="0"/>
+                  <geom name="chassis_If_wheel_Link_2_wheel_contact" type="cylinder" size="0.07 0.0495" quat="0.70710678 0.70710678 0 0" class="wheel_contact" rgba="0.03 0.03 0.03 0.35"/>
+                </body>
+              </body>
+              <body name="chassis_Ib_wheel_Link_1" pos="-0.231397 0.209768 0.211998">
+                <joint name="steer_rl" type="hinge" axis="-0 0 1" range="-2.96706 2.96706" damping="0.8"/>
+                <inertial pos="0.001397 0.031359 -0.066132" mass="0.927271" diaginertia="0.002306 0.002287 0.00044"/>
+                <geom name="chassis_Ib_wheel_Link_1_visual_0" type="mesh" mesh="mesh_chassis_Ib_wheel_Link_1" pos="0.231397 -0.209768 -0.171998" rgba="0.400000 0.800000 0.000000 1.000000" contype="0" conaffinity="0"/>
+                <body name="chassis_Ib_wheel_Link_2" pos="0.001397 0.008232 -0.141998">
+                  <joint name="drive_rl" type="hinge" axis="-0 -1 0" damping="0.05" armature="0.02"/>
+                  <inertial pos="0.004201 0.000723 -0.001661" mass="1.627258" diaginertia="0.004166 0.002831 0.002729"/>
+                  <geom name="chassis_Ib_wheel_Link_2_visual_0" type="mesh" mesh="mesh_chassis_Ib_wheel_Link_2" pos="0.23 -0.218 -0.03" rgba="0.254902 0.215686 0.196078 1.000000" contype="0" conaffinity="0"/>
+                  <geom name="chassis_Ib_wheel_Link_2_wheel_contact" type="cylinder" size="0.07 0.0495" quat="0.70710678 0.70710678 0 0" class="wheel_contact" rgba="0.03 0.03 0.03 0.35"/>
+                </body>
+              </body>
+              <body name="chassis_rb_wheel_Link_1" pos="-0.228603 -0.209768 0.212">
+                <joint name="steer_rr" type="hinge" axis="-0 0 1" range="-2.96706 2.96706" damping="0.8"/>
+                <inertial pos="-0.001397 0.014896 -0.066134" mass="0.927271" diaginertia="0.002306 0.002287 0.00044"/>
+                <geom name="chassis_rb_wheel_Link_1_visual_0" type="mesh" mesh="mesh_chassis_rb_wheel_Link_1" pos="0.228603 0.209768 -0.172" rgba="0.400000 0.800000 0.000000 1.000000" contype="0" conaffinity="0"/>
+                <body name="chassis_rb_wheel_Link_2" pos="-0.001397 -0.008232 -0.142">
+                  <joint name="drive_rr" type="hinge" axis="0 1 -0" damping="0.05" armature="0.02"/>
+                  <inertial pos="-0.002868 0.000723 -0.00349" mass="1.627258" diaginertia="0.004166 0.002831 0.002729"/>
+                  <geom name="chassis_rb_wheel_Link_2_visual_0" type="mesh" mesh="mesh_chassis_rb_wheel_Link_2" pos="0.23 0.218 -0.03" rgba="0.254902 0.215686 0.196078 1.000000" contype="0" conaffinity="0"/>
+                  <geom name="chassis_rb_wheel_Link_2_wheel_contact" type="cylinder" size="0.07 0.0495" quat="0.70710678 0.70710678 0 0" class="wheel_contact" rgba="0.03 0.03 0.03 0.35"/>
+                </body>
+              </body>
+              <body name="chassis_rf_wheel_Link_1" pos="0.23 -0.218 0.219498">
+                <joint name="steer_fr" type="hinge" axis="-0 0 1" range="-2.96706 2.96706" damping="0.8"/>
+                <inertial pos="-0 0.023127 -0.073632" mass="0.927272" diaginertia="0.002306 0.002287 0.00044"/>
+                <geom name="chassis_rf_wheel_Link_1_visual_0" type="mesh" mesh="mesh_chassis_rf_wheel_Link_1" pos="-0.23 0.218 -0.179498" rgba="0.400000 0.800000 0.000000 1.000000" contype="0" conaffinity="0"/>
+                <body name="chassis_rf_wheel_Link_2" pos="0 -0 -0.149498">
+                  <joint name="drive_fr" type="hinge" axis="0 1 -0" damping="0.05" armature="0.02"/>
+                  <inertial pos="0.002181 0.000723 0.003956" mass="1.627258" diaginertia="0.004166 0.002831 0.002729"/>
+                  <geom name="chassis_rf_wheel_Link_2_visual_0" type="mesh" mesh="mesh_chassis_rf_wheel_Link_2" pos="-0.23 0.218 -0.03" rgba="0.254902 0.215686 0.196078 1.000000" contype="0" conaffinity="0"/>
+                  <geom name="chassis_rf_wheel_Link_2_wheel_contact" type="cylinder" size="0.07 0.0495" quat="0.70710678 0.70710678 0 0" class="wheel_contact" rgba="0.03 0.03 0.03 0.35"/>
+                </body>
+              </body>
+              <body name="battery_l" pos="1.8e-05 0.247747 0.23522">
+                <inertial pos="0 0 0" mass="3.730363" diaginertia="0.076796 0.04906 0.032884"/>
+                <geom name="battery_l_visual_0" type="mesh" mesh="mesh_battery_l" pos="-1.8e-05 -0.247747 -0.19522" rgba="0.862745 0.937255 0.929412 1.000000" contype="0" conaffinity="0"/>
+              </body>
+              <body name="battery_r" pos="-1.8e-05 -0.247762 0.23522">
+                <inertial pos="0 0 0" mass="3.73035" diaginertia="0.076792 0.049057 0.032884"/>
+                <geom name="battery_r_visual_0" type="mesh" mesh="mesh_battery_r" pos="1.8e-05 0.247762 -0.19522" rgba="0.254902 0.215686 0.196078 1.000000" contype="0" conaffinity="0"/>
+              </body>
+            </body>
+          </body>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+
+  <actuator>
+    <position name="act_steer_fl" joint="steer_fl" kp="80" ctrlrange="-2.96706 2.96706"/>
+    <position name="act_steer_fr" joint="steer_fr" kp="80" ctrlrange="-2.96706 2.96706"/>
+    <position name="act_steer_rl" joint="steer_rl" kp="80" ctrlrange="-2.96706 2.96706"/>
+    <position name="act_steer_rr" joint="steer_rr" kp="80" ctrlrange="-2.96706 2.96706"/>
+
+    <velocity name="act_drive_fl" joint="drive_fl" kv="80" ctrlrange="-5.0 5.0" forcelimited="true" forcerange="-120 120"/>
+    <velocity name="act_drive_fr" joint="drive_fr" kv="80" ctrlrange="-5.0 5.0" forcelimited="true" forcerange="-120 120"/>
+    <velocity name="act_drive_rl" joint="drive_rl" kv="80" ctrlrange="-5.0 5.0" forcelimited="true" forcerange="-120 120"/>
+    <velocity name="act_drive_rr" joint="drive_rr" kv="80" ctrlrange="-5.0 5.0" forcelimited="true" forcerange="-120 120"/>
+  </actuator>
+
+  <sensor>
+    <jointpos name="sens_x" joint="joint_x"/>
+    <jointpos name="sens_y" joint="joint_y"/>
+    <jointpos name="sens_yaw" joint="joint_yaw"/>
+    <jointvel name="sens_vx" joint="joint_x"/>
+    <jointvel name="sens_vy" joint="joint_y"/>
+    <jointvel name="sens_wz" joint="joint_yaw"/>
+
+    <jointpos name="sens_steer_fr" joint="steer_fr"/>
+    <jointpos name="sens_steer_rr" joint="steer_rr"/>
+    <jointpos name="sens_steer_rl" joint="steer_rl"/>
+    <jointpos name="sens_steer_fl" joint="steer_fl"/>
+
+    <jointvel name="sens_drive_fr" joint="drive_fr"/>
+    <jointvel name="sens_drive_rr" joint="drive_rr"/>
+    <jointvel name="sens_drive_rl" joint="drive_rl"/>
+    <jointvel name="sens_drive_fl" joint="drive_fl"/>
+  </sensor>
+</mujoco>

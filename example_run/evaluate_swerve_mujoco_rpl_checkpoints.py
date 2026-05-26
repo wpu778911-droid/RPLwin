@@ -219,6 +219,116 @@ def rows_to_array(rows: List[Dict], keys: List[str]) -> np.ndarray:
     return np.asarray([[safe_float(row.get(key)) for key in keys] for row in rows], dtype=np.float32)
 
 
+def write_rpl_style_timeseries(path: Path, rows: List[Dict]) -> None:
+    if not rows:
+        return
+    wheel_names = ("FR", "RR", "RL", "FL")
+    fieldnames = [
+        "time_s",
+        "robot_x",
+        "robot_y",
+        "robot_yaw_rad",
+        "robot_vx",
+        "robot_vy",
+        "robot_speed",
+        "ref_x",
+        "ref_y",
+        "target_x",
+        "target_y",
+        "pos_err",
+        "yaw_err_rad",
+        "yaw_err_deg",
+    ]
+    for wheel in wheel_names:
+        fieldnames.append(f"{wheel}_steer_deg")
+    for wheel in wheel_names:
+        fieldnames.append(f"{wheel}_steer_rate")
+    for wheel in wheel_names:
+        fieldnames.append(f"{wheel}_wheel_speed")
+    for wheel in wheel_names:
+        fieldnames.append(f"{wheel}_wheel_acc")
+
+    prev_steer_rad: Optional[np.ndarray] = None
+    prev_speed: Optional[np.ndarray] = None
+    prev_time: Optional[float] = None
+    out_rows: List[Dict] = []
+    for row in rows:
+        vx = safe_float(row.get("vx"), 0.0)
+        vy = safe_float(row.get("vy"), 0.0)
+        time_s = safe_float(row.get("time_s"), float("nan"))
+        steer_deg = np.asarray(
+            [safe_float(row.get(f"steer_{wheel.lower()}_deg")) for wheel in wheel_names],
+            dtype=np.float64,
+        )
+        steer_rad = np.deg2rad(steer_deg)
+        speed = np.asarray(
+            [safe_float(row.get(f"speed_{wheel.lower()}")) for wheel in wheel_names],
+            dtype=np.float64,
+        )
+        if prev_steer_rad is None or prev_speed is None or prev_time is None:
+            dt = float("nan")
+        else:
+            dt = time_s - prev_time
+        if dt and not math.isnan(dt) and dt > 0.0:
+            steer_rate = (steer_rad - prev_steer_rad) / dt
+            wheel_acc = (speed - prev_speed) / dt
+        else:
+            steer_rate = np.zeros(len(wheel_names), dtype=np.float64)
+            wheel_acc = np.zeros(len(wheel_names), dtype=np.float64)
+
+        out_row = {
+            "time_s": time_s,
+            "robot_x": safe_float(row.get("x")),
+            "robot_y": safe_float(row.get("y")),
+            "robot_yaw_rad": safe_float(row.get("yaw")),
+            "robot_vx": vx,
+            "robot_vy": vy,
+            "robot_speed": float(math.hypot(vx, vy)),
+            "ref_x": safe_float(row.get("follow_x")),
+            "ref_y": safe_float(row.get("follow_y")),
+            "target_x": safe_float(row.get("target_x")),
+            "target_y": safe_float(row.get("target_y")),
+            "pos_err": safe_float(row.get("ref_pos_error_m")),
+            "yaw_err_rad": safe_float(row.get("yaw_error_rad")),
+            "yaw_err_deg": safe_float(row.get("yaw_error_deg")),
+        }
+        for idx, wheel in enumerate(wheel_names):
+            out_row[f"{wheel}_steer_deg"] = float(steer_deg[idx])
+        for idx, wheel in enumerate(wheel_names):
+            out_row[f"{wheel}_steer_rate"] = float(steer_rate[idx])
+        for idx, wheel in enumerate(wheel_names):
+            out_row[f"{wheel}_wheel_speed"] = float(speed[idx])
+        for idx, wheel in enumerate(wheel_names):
+            out_row[f"{wheel}_wheel_acc"] = float(wheel_acc[idx])
+        out_rows.append(out_row)
+        prev_steer_rad = steer_rad
+        prev_speed = speed
+        prev_time = time_s
+    write_csv(path, out_rows)
+
+
+def write_rpl_style_summary(path: Path, rows: List[Dict]) -> None:
+    out_rows = []
+    for row in rows:
+        out_rows.append(
+            {
+                "episode": row.get("episode"),
+                "episode_return": row.get("return"),
+                "mean_pos_err": row.get("mean_pos_error_m"),
+                "max_pos_err": row.get("max_pos_error_m"),
+                "rms_pos_err": row.get("rms_pos_error_m"),
+                "mean_abs_yaw_err": math.radians(safe_float(row.get("mean_abs_yaw_error_deg"))),
+                "max_abs_yaw_err": math.radians(safe_float(row.get("max_abs_yaw_error_deg"))),
+                "mean_speed": row.get("mean_speed_mps"),
+                "max_speed": row.get("max_speed_mps"),
+                "steps_taken": row.get("elapsed_steps"),
+                "completed_full": row.get("completed_full"),
+                "mean_ctrl_energy": row.get("mean_ctrl_energy"),
+            }
+        )
+    write_csv(path, out_rows)
+
+
 def plot_rpl_style_episode(out_dir: Path, ep: int, rows: List[Dict]) -> None:
     if not rows:
         return
@@ -389,6 +499,7 @@ def evaluate_checkpoint(
     traj_type: Optional[str],
     ref_time: Optional[float],
     max_plot_episodes: int,
+    rpl_style_only: bool = False,
 ) -> Dict:
     train_args, result_dir = load_train_args(checkpoint)
     eval_args = prepare_args_for_eval(train_args, episode_steps, traj_type)
@@ -419,6 +530,7 @@ def evaluate_checkpoint(
         trace_rows: List[Dict] = []
         while not done:
             action = policy_action(alg.networks, np.asarray(obs, dtype=np.float32))
+            action_energy = float(np.sum(np.square(np.asarray(action, dtype=np.float32))))
             obs, reward, done, terminated, truncated, info = get_step_out(env, action)
             outer_steps += 1
             ep_return += reward
@@ -460,6 +572,7 @@ def evaluate_checkpoint(
                 "reward_safe": safe_float(info.get("reward_safe"), 0.0),
                 "reward_smooth": safe_float(info.get("reward_smooth"), 0.0),
                 "flip_total": safe_float(info.get("flip_total"), 0.0),
+                "action_energy": action_energy,
                 "terminated": float(terminated),
                 "truncated": float(truncated),
             }
@@ -467,6 +580,8 @@ def evaluate_checkpoint(
                 key = wheel.lower()
                 row[f"steer_{key}_deg"] = math.degrees(safe_float(info.get(f"steer_{key}")))
                 row[f"speed_{key}"] = safe_float(info.get(f"speed_{key}"))
+                if f"speed_raw_{key}" in info:
+                    row[f"speed_raw_{key}"] = safe_float(info.get(f"speed_raw_{key}"))
                 row[f"steer_target_{key}_deg"] = math.degrees(
                     safe_float(info.get(f"steer_target_{key}"))
                 )
@@ -488,6 +603,7 @@ def evaluate_checkpoint(
             math.hypot(safe_float(r.get("vx"), 0.0), safe_float(r.get("vy"), 0.0))
             for r in trace_rows
         ]
+        action_energy_values = [r["action_energy"] for r in trace_rows]
         episode_rows.append(
             {
                 "label": out_dir.name,
@@ -511,9 +627,12 @@ def evaluate_checkpoint(
                 "max_slip_rms": float(np.max(slip_values)),
                 "min_steer_margin_deg": float(np.min(margin_values)),
                 "final_flip_total": safe_float(final_info.get("flip_total"), 0.0),
+                "mean_ctrl_energy": float(np.mean(action_energy_values)),
             }
         )
-        write_csv(out_dir / f"trace_episode_{ep:02d}.csv", trace_rows)
+        if not rpl_style_only:
+            write_csv(out_dir / f"trace_episode_{ep:02d}.csv", trace_rows)
+        write_rpl_style_timeseries(out_dir / f"episode_{ep:03d}_timeseries.csv", trace_rows)
         plot_rpl_style_episode(out_dir, ep, trace_rows)
         all_traces.append(trace_rows)
         print(
@@ -526,8 +645,11 @@ def evaluate_checkpoint(
     if hasattr(env, "close"):
         env.close()
 
-    write_csv(out_dir / "episodes.csv", episode_rows)
-    plot_overview(out_dir, all_traces, out_dir.name, max_plot_episodes)
+    if not rpl_style_only:
+        write_csv(out_dir / "episodes.csv", episode_rows)
+    write_rpl_style_summary(out_dir / "summary.csv", episode_rows)
+    if not rpl_style_only:
+        plot_overview(out_dir, all_traces, out_dir.name, max_plot_episodes)
 
     metrics = {
         "label": out_dir.name,
@@ -556,9 +678,11 @@ def evaluate_checkpoint(
             "min"
         ],
         "flip_total_mean": summarize(r["final_flip_total"] for r in episode_rows)["mean"],
+        "mean_ctrl_energy": summarize(r["mean_ctrl_energy"] for r in episode_rows)["mean"],
     }
-    with (out_dir / "summary.json").open("w", encoding="utf-8") as f:
-        json.dump(metrics, f, indent=2)
+    if not rpl_style_only:
+        with (out_dir / "summary.json").open("w", encoding="utf-8") as f:
+            json.dump(metrics, f, indent=2)
     return metrics
 
 
@@ -584,6 +708,16 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--ref-time", type=float, default=None)
     parser.add_argument("--save-root", type=str, default=None)
     parser.add_argument("--max-plot-episodes", type=int, default=5)
+    parser.add_argument(
+        "--flat-output",
+        action="store_true",
+        help="Write a single checkpoint directly into --save-root instead of a label subdirectory.",
+    )
+    parser.add_argument(
+        "--rpl-style-only",
+        action="store_true",
+        help="Write only run_ToRwheelsism-style outputs: summary.csv, episode CSV, and episode figures.",
+    )
     return parser.parse_args()
 
 
@@ -596,39 +730,46 @@ def main() -> None:
     else:
         save_root = Path(cli.save_root).resolve()
     save_root.mkdir(parents=True, exist_ok=True)
+    if cli.flat_output and len(checkpoints) != 1:
+        raise ValueError("--flat-output requires exactly one --checkpoint")
 
     rows: List[Dict] = []
     for checkpoint in checkpoints:
         label = checkpoint_label(checkpoint)
         print(f"Evaluating {checkpoint}")
+        out_dir = save_root if cli.flat_output else save_root / label
         metrics = evaluate_checkpoint(
             checkpoint=checkpoint,
-            out_dir=save_root / label,
+            out_dir=out_dir,
             episodes=cli.episodes,
             seed=cli.seed,
             episode_steps=cli.episode_steps,
             traj_type=cli.traj_type,
             ref_time=cli.ref_time,
             max_plot_episodes=cli.max_plot_episodes,
+            rpl_style_only=cli.rpl_style_only,
         )
         rows.append(metrics)
 
-    write_csv(save_root / "comparison_summary.csv", rows)
-    with (save_root / "run_config.json").open("w", encoding="utf-8") as f:
-        json.dump(
-            {
-                "checkpoints": [str(p) for p in checkpoints],
-                "episodes": cli.episodes,
-                "episode_steps": cli.episode_steps,
-                "seed": cli.seed,
-                "traj_type": cli.traj_type,
-                "ref_time": cli.ref_time,
-                "save_root": str(save_root),
-            },
-            f,
-            indent=2,
-        )
-    print(f"Saved comparison summary to: {save_root / 'comparison_summary.csv'}")
+    if not cli.rpl_style_only:
+        write_csv(save_root / "comparison_summary.csv", rows)
+        with (save_root / "run_config.json").open("w", encoding="utf-8") as f:
+            json.dump(
+                {
+                    "checkpoints": [str(p) for p in checkpoints],
+                    "episodes": cli.episodes,
+                    "episode_steps": cli.episode_steps,
+                    "seed": cli.seed,
+                    "traj_type": cli.traj_type,
+                    "ref_time": cli.ref_time,
+                    "save_root": str(save_root),
+                },
+                f,
+                indent=2,
+            )
+        print(f"Saved comparison summary to: {save_root / 'comparison_summary.csv'}")
+    else:
+        print(f"Saved RPL-style evaluation outputs to: {save_root}")
 
 
 if __name__ == "__main__":
